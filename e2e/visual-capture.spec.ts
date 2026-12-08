@@ -2,7 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 async function enterGallery(page: Page) {
   const experience = page.getByTestId("portfolio-experience");
-  await expect(experience).toHaveClass(/hero-webgl-ready/);
+  await expect
+    .poll(() => experience.evaluate((stage) => stage.style.getPropertyValue("--hero-progress")))
+    .not.toBe("");
   const height = page.viewportSize()?.height ?? 900;
   await page.mouse.wheel(0, height / 0.92 + 2);
   await expect(experience).toHaveAttribute("data-phase", "gallery");
@@ -12,7 +14,7 @@ test("capture the cover at rest and during pointer response", async ({ page }, t
   test.skip(process.env.CAPTURE_QA !== "1", "Run with CAPTURE_QA=1 for visual QA artifacts.");
 
   await page.goto("/");
-  await expect(page.getByTestId("portfolio-experience")).toHaveClass(/hero-webgl-ready/);
+  await expect(page.getByTestId("hero-film")).toBeVisible();
   await page.waitForTimeout(500);
   await page.screenshot({
     path: `output/qa/hero-rest-${testInfo.project.name}.png`,

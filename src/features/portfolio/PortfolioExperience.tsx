@@ -7,7 +7,7 @@ import { usePortfolioMotion } from "./usePortfolioMotion";
 import "./portfolio.css";
 
 export function PortfolioExperience() {
-  const { stageRef, motionRef, pointerRef, heroProgressRef } = usePortfolioMotion();
+  const { stageRef, motionRef, pointerRef, browseWorks } = usePortfolioMotion();
 
   return (
     <main
@@ -19,7 +19,7 @@ export function PortfolioExperience() {
       ref={stageRef}
     >
       <GalleryPage motionRef={motionRef} pointerRef={pointerRef} />
-      <HeroCover heroProgressRef={heroProgressRef} pointerRef={pointerRef} />
+      <HeroCover onBrowseWorks={browseWorks} />
     </main>
   );
 }

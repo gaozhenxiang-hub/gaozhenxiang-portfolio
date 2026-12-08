@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PortfolioExperience } from "./PortfolioExperience";
 
 const sharedRefs = vi.hoisted(() => ({
-  heroProgressRef: { current: 0 },
+  browseWorks: () => {},
   motionRef: { current: { current: 0, target: 0, velocity: 0 } },
   pointerRef: {
     current: {
@@ -24,8 +24,7 @@ const sharedRefs = vi.hoisted(() => ({
 const received = vi.hoisted(() => ({
   galleryMotionRef: null as unknown,
   galleryPointerRef: null as unknown,
-  heroProgressRef: null as unknown,
-  heroPointerRef: null as unknown,
+  browseWorks: null as unknown,
 }));
 
 vi.mock("./usePortfolioMotion", () => ({
@@ -33,9 +32,8 @@ vi.mock("./usePortfolioMotion", () => ({
 }));
 
 vi.mock("./HeroCover", () => ({
-  HeroCover: (props: { heroProgressRef: unknown; pointerRef: unknown }) => {
-    received.heroProgressRef = props.heroProgressRef;
-    received.heroPointerRef = props.pointerRef;
+  HeroCover: (props: { onBrowseWorks: unknown }) => {
+    received.browseWorks = props.onBrowseWorks;
     return <section data-testid="hero-cover" />;
   },
 }));
@@ -55,8 +53,7 @@ describe("PortfolioExperience", () => {
     expect(screen.getByTestId("portfolio-experience")).toHaveAttribute("data-phase", "hero");
     expect(screen.getByTestId("hero-cover")).toBeVisible();
     expect(screen.getByTestId("gallery-stage")).toBeVisible();
-    expect(received.heroProgressRef).toBe(sharedRefs.heroProgressRef);
-    expect(received.heroPointerRef).toBe(sharedRefs.pointerRef);
+    expect(received.browseWorks).toBe(sharedRefs.browseWorks);
     expect(received.galleryMotionRef).toBe(sharedRefs.motionRef);
     expect(received.galleryPointerRef).toBe(sharedRefs.pointerRef);
   });

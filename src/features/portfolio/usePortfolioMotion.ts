@@ -23,7 +23,6 @@ export function usePortfolioMotion() {
   const stageRef = useRef<HTMLDivElement>(null);
   const experienceMotionRef = useRef<MotionState>({ current: 0, target: 0, velocity: 0 });
   const motionRef = useRef<MotionState>({ current: 0, target: 0, velocity: 0 });
-  const heroProgressRef = useRef(0);
   const pointerRef = useRef<PointerInteractionState>({
     x: 0.5,
     y: 0.5,
@@ -52,6 +51,7 @@ export function usePortfolioMotion() {
     let hasPreviousInteraction = false;
 
     const galleryStage = stage.querySelector<HTMLElement>(".gallery-stage");
+    const heroCover = stage.querySelector<HTMLElement>(".hero-cover");
     const cards = Array.from(stage.querySelectorAll<HTMLElement>(".project-card"));
     const getHeroDistance = () => window.innerHeight;
     const getGalleryMaximum = () => {
@@ -86,6 +86,7 @@ export function usePortfolioMotion() {
     };
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
+      if (event.target instanceof Element && event.target.closest("button, a")) return;
       updatePointerTarget(event);
       rememberPointer(event);
       dragging = true;
@@ -144,7 +145,9 @@ export function usePortfolioMotion() {
       rememberPointer(event);
     };
     const onPointerLeave = () => {
-      if (!dragging) pointerRef.current.targetStrength = 0;
+      if (dragging) return;
+      pointerRef.current.targetStrength = 0;
+      pointerRef.current.targetX = 0.5;
     };
     const onResize = () => setTarget(experienceMotionRef.current.target);
 
@@ -156,7 +159,6 @@ export function usePortfolioMotion() {
         experienceMotionRef.current.current,
         getHeroDistance(),
       );
-      heroProgressRef.current = layout.heroProgress;
       const galleryTarget = calculateExperienceLayout(
         experienceMotionRef.current.target,
         getHeroDistance(),
@@ -177,24 +179,17 @@ export function usePortfolioMotion() {
 
       const hero = mapHeroProgressToVisuals(layout.heroProgress);
       stage.style.setProperty("--hero-progress", layout.heroProgress.toFixed(4));
-      stage.style.setProperty("--portal-open", hero.portalOpen.toFixed(4));
-      stage.style.setProperty("--film-retreat", hero.filmRetreat.toFixed(4));
       stage.style.setProperty("--camera-advance", hero.cameraAdvance.toFixed(4));
-      stage.style.setProperty("--hero-copy-opacity", hero.copyOpacity.toFixed(4));
       stage.style.setProperty("--gallery-reveal", hero.galleryReveal.toFixed(4));
       stage.style.setProperty(
         "--hero-pointer-x",
-        ((pointerRef.current.x - 0.5) * pointerRef.current.strength).toFixed(4),
+        (pointerRef.current.x - 0.5).toFixed(4),
       );
-      stage.style.setProperty(
-        "--hero-pointer-y",
-        ((pointerRef.current.y - 0.5) * pointerRef.current.strength).toFixed(4),
-      );
-      stage.style.setProperty(
-        "--hero-image-scale",
-        (1 + pointerRef.current.strength * 0.012).toFixed(4),
-      );
-      stage.dataset.phase = layout.heroProgress >= 0.999 ? "gallery" : "hero";
+      const phase = layout.heroProgress >= 0.999 ? "gallery" : "hero";
+      if (stage.dataset.phase !== phase) {
+        stage.dataset.phase = phase;
+        heroCover?.toggleAttribute("inert", phase === "gallery");
+      }
       stage.dataset.pointerActive = pointerRef.current.strength > 0.025 ? "true" : "false";
 
       if (galleryStage) {
@@ -265,5 +260,9 @@ export function usePortfolioMotion() {
     };
   }, []);
 
-  return { stageRef, motionRef, pointerRef, heroProgressRef };
+  const browseWorks = () => {
+    experienceMotionRef.current.target = window.innerHeight;
+  };
+
+  return { stageRef, motionRef, pointerRef, browseWorks };
 }

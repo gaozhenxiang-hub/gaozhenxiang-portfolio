@@ -2,7 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 async function enterGallery(page: Page) {
   const experience = page.getByTestId("portfolio-experience");
-  await expect(experience).toHaveClass(/hero-webgl-ready/);
+  await expect
+    .poll(() => experience.evaluate((stage) => stage.style.getPropertyValue("--hero-progress")))
+    .not.toBe("");
   const height = page.viewportSize()?.height ?? 900;
   await page.mouse.wheel(0, height / 0.92 + 2);
   await expect(experience).toHaveAttribute("data-phase", "gallery");
@@ -23,7 +25,7 @@ test("cover opens into the gallery and reverses back to the identity", async ({ 
 
   const experience = page.getByTestId("portfolio-experience");
   await expect(experience).toHaveAttribute("data-phase", "hero");
-  await expect(page.getByTestId("hero-fallback")).toBeVisible();
+  await expect(page.getByTestId("hero-film")).toBeVisible();
   await expect(page.getByRole("heading", { name: "高振翔", level: 1 })).toBeAttached();
   await expect(page.getByText("AIGC CREATOR").first()).toBeAttached();
   await expect(page.getByText("SCROLL TO EXPLORE")).toBeAttached();
@@ -34,8 +36,87 @@ test("cover opens into the gallery and reverses back to the identity", async ({ 
   const height = page.viewportSize()?.height ?? 900;
   await page.mouse.wheel(0, -(height / 0.92 + 2));
   await expect(experience).toHaveAttribute("data-phase", "hero");
-  await expect(page.getByTestId("hero-fallback")).toBeVisible();
+  await expect(page.getByTestId("hero-film")).toBeVisible();
   expect(browserErrors).toEqual([]);
+});
+
+test("the handheld starts the featured film without input on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 730 });
+  await page.goto("/");
+  const film = page.getByTestId("hero-film");
+  const identity = page.getByRole("heading", { name: "高振翔", level: 1 });
+  await expect(identity).toBeInViewport({ ratio: 1 });
+  await expect(film).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "播放代表作" })).toHaveCount(0);
+  await expect
+    .poll(() => film.evaluate((video) => (video as HTMLVideoElement).currentTime), { timeout: 10000 })
+    .toBeGreaterThan(0);
+  await expect(film).toHaveJSProperty("muted", true);
+  await expect(film).toHaveJSProperty("loop", true);
+  await page.getByRole("button", { name: "Scroll to explore" }).click();
+  await expect(page.getByTestId("portfolio-experience")).toHaveAttribute("data-phase", "gallery");
+});
+
+test("moving the cursor around the cover rotates the handheld without translating it", async ({ page }) => {
+  await page.goto("/");
+  const handheld = page.locator(".hero-handheld");
+  await expect(handheld).toBeVisible();
+  const orientation = () => handheld.evaluate((element) => {
+    const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
+    return { yaw: matrix.m13, horizontalShift: matrix.m41, verticalShift: matrix.m42 };
+  });
+
+  const viewportWidth = page.viewportSize()!.width;
+  await page.mouse.move(Math.round(viewportWidth * 0.09), 320);
+  await expect.poll(async () => (await orientation()).yaw).toBeGreaterThan(0.3);
+  await page.mouse.move(Math.round(viewportWidth * 0.91), 320);
+  await expect.poll(async () => (await orientation()).yaw).toBeLessThan(-0.12);
+  expect(await orientation()).toMatchObject({ horizontalShift: 0, verticalShift: 0 });
+});
+
+test("the A and B handheld controls toggle music and eject the film independently", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 730 });
+  await page.goto("/");
+  const film = page.getByTestId("hero-film");
+  const music = page.getByTestId("hero-music");
+  const cartridge = page.getByTestId("hero-cartridge");
+  const a = page.getByRole("button", { name: "A：音乐" });
+  const b = page.getByRole("button", { name: "B：卡带" });
+
+  await expect(a).toHaveAttribute("aria-pressed", "false");
+  await expect(b).toHaveAttribute("aria-pressed", "false");
+  await expect(cartridge).not.toBeVisible();
+  await expect.poll(() => film.evaluate((el) => (el as HTMLVideoElement).currentTime)).toBeGreaterThan(0.25);
+
+  await a.click();
+  await expect(a).toHaveAttribute("aria-pressed", "true");
+  await expect(music).toHaveJSProperty("paused", false);
+  await expect(b).toHaveAttribute("aria-pressed", "false");
+  await expect(film).toHaveJSProperty("paused", false);
+
+  await b.click();
+  await expect(b).toHaveAttribute("aria-pressed", "true");
+  await expect(cartridge).toBeVisible();
+  await expect(film).toHaveCount(0);
+  await expect(music).toHaveJSProperty("paused", false);
+  await expect(a).toHaveAttribute("aria-pressed", "true");
+
+  await b.click();
+  await expect(b).toHaveAttribute("aria-pressed", "false");
+  await expect(cartridge).not.toBeVisible();
+  await expect(film).toBeVisible();
+  await expect(film).toHaveJSProperty("paused", false);
+  expect(await film.evaluate((el) => (el as HTMLVideoElement).currentTime)).toBeLessThan(1.2);
+  await expect.poll(() => film.evaluate((el) => {
+    const video = el as HTMLVideoElement;
+    return video.currentTime > 0.25 && video.getVideoPlaybackQuality().totalVideoFrames > 0;
+  })).toBe(true);
+  await expect(music).toHaveJSProperty("paused", false);
+
+  await a.click();
+  await expect(a).toHaveAttribute("aria-pressed", "false");
+  await expect(music).toHaveJSProperty("paused", true);
+  await expect(film).toHaveJSProperty("paused", false);
 });
 
 test("gallery renders and responds to wheel and pointer drag", async ({ page }) => {
